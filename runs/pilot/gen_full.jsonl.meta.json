@@ -1,0 +1,23 @@
+{
+  "model": "Qwen/Qwen3-1.7B",
+  "k": 4,
+  "budgets": [
+    256,
+    1024,
+    2048
+  ],
+  "answer_mode": "full",
+  "chunks": [
+    {
+      "problems": 50,
+      "think_seconds": 2.384185791015625e-07,
+      "answer_seconds": 262.3150677680969,
+      "think_tokens": 0,
+      "answer_tokens": 256311,
+      "answer_requests": 592,
+      "prompt_tokens": 3999,
+      "cached_traces": 50
+    }
+  ],
+  "load_seconds": 19.772841215133667
+}

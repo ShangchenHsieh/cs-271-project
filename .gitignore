@@ -1,0 +1,12 @@
+# environments
+.venv*/
+__pycache__/
+*.pyc
+
+# raw downloads (re-fetched by scripts/prepare_data.py)
+data/raw/
+
+# large, regenerable run artifacts
+runs/**/*.traces.jsonl
+runs/**/*.npz
+*.log
