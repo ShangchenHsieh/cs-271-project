@@ -10,4 +10,9 @@ shift || true
 mkdir -p runs/$SPLIT
 python scripts/generate.py --split data/splits/$SPLIT.jsonl --out runs/$SPLIT/gen.jsonl --max-num-seqs 32 "$@" 2>&1 \
   | grep --line-buffered -vE 'it/s|s/it' | tee -a runs/$SPLIT/generate.log | grep --line-buffered -E '^\[chunk|problems,|Error|Traceback'
-python scripts/extract_hidden.py --split data/splits/$SPLIT.jsonl --out runs/$SPLIT/hidden.npz 2>&1 | grep -vE 'it/s|Loading'
+# Hidden states depend only on the prompt, so an existing file is reused (delete it to re-extract).
+if [ -f runs/$SPLIT/hidden.npz ]; then
+  echo "runs/$SPLIT/hidden.npz exists, skipping hidden-state extraction"
+else
+  python scripts/extract_hidden.py --split data/splits/$SPLIT.jsonl --out runs/$SPLIT/hidden.npz 2>&1 | grep -vE 'it/s|Loading'
+fi

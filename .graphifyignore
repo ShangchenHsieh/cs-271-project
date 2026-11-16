@@ -1,0 +1,6 @@
+# Keep the graph to code + hand-written docs (.gitignore is also respected).
+data/
+graphify-out/
+runs/**
+!runs/SMOKE_TEST.md
+requirements-lock.txt

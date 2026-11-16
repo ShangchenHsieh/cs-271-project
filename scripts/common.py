@@ -3,7 +3,7 @@ generation and hidden-state extraction use the same model and prompt."""
 import json, re
 
 MODEL = "Qwen/Qwen3-1.7B"           # fallback: "Qwen/Qwen3-0.6B"
-BUDGETS = [256, 1024, 2048]          # thinking-token budgets B
+BUDGETS = [256, 512, 768, 1024, 1536, 2048]   # thinking-token budgets B (cuts of one 2,048-token trace)
 K = 4                                # samples per problem
 ANSWER_MAX = 512                     # max tokens for the final answer after </think>
 MAX_MODEL_LEN = 4096

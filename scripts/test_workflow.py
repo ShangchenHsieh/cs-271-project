@@ -88,7 +88,7 @@ def test_alloc():
     hard = fake_row({256: [False] * 4, 1024: [True, False, False, False], 2048: [True, True, True, False]},
                     {256: 300, 1024: 1100, 2048: 2100})
     rows = [easy, hard]
-    opts, acc, cost, p1 = option_table(rows)
+    opts, acc, cost, p1 = option_table(rows, budgets=B)   # the fake rows have only these 3 cuts
     check("12 options", len(opts) == 12 and opts[0] == (1, 256))
     check("p1 easy/hard", np.allclose(p1[0], 1) and np.allclose(p1[1], [0, .25, .75]))
     o = opts.index((1, 2048))

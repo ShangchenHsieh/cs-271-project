@@ -1,0 +1,43 @@
+{
+  "model": "Qwen/Qwen3-1.7B",
+  "k": 4,
+  "budgets": [
+    256,
+    1024,
+    2048
+  ],
+  "answer_mode": "boxed",
+  "chunks": [
+    {
+      "problems": 100,
+      "think_seconds": 540.2942280769348,
+      "answer_seconds": 65.28735876083374,
+      "think_tokens": 669643,
+      "answer_tokens": 5387,
+      "answer_requests": 1158,
+      "prompt_tokens": 6894,
+      "cached_traces": 0
+    },
+    {
+      "problems": 100,
+      "think_seconds": 671.5175271034241,
+      "answer_seconds": 75.96206498146057,
+      "think_tokens": 758466,
+      "answer_tokens": 6554,
+      "answer_requests": 1187,
+      "prompt_tokens": 8408,
+      "cached_traces": 0
+    },
+    {
+      "problems": 50,
+      "think_seconds": 386.1654760837555,
+      "answer_seconds": 39.94024348258972,
+      "think_tokens": 406399,
+      "answer_tokens": 2634,
+      "answer_requests": 600,
+      "prompt_tokens": 5340,
+      "cached_traces": 0
+    }
+  ],
+  "load_seconds": 19.347668886184692
+}
