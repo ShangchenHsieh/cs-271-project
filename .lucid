@@ -1,0 +1,34 @@
+{
+  "_comment": "Documented using Lucid for VS Code: https://marketplace.visualstudio.com/items?itemName=LucidSoftware.lucidforvscode",
+  "schemaVersion": 2,
+  "diagrams": [
+    {
+      "documentId": "d88043d2-6646-4c70-8f87-2e94a217f85a",
+      "title": "CS 271 Experiment Design: Pipeline and Baselines",
+      "pages": [
+        {
+          "id": "p1",
+          "title": "Experiment pipeline"
+        }
+      ],
+      "artifacts": [
+        {
+          "fileName": "cs_271_experiment_design_pipeline_and_baselines_d88043d2-6646-4c70-8f87-2e94a217f85a_p1.png",
+          "format": "png",
+          "scope": {
+            "type": "page",
+            "pageId": "p1"
+          },
+          "actionHistoryLength": 200,
+          "exportOptions": {
+            "crop": {
+              "type": "content"
+            },
+            "dpi": 160,
+            "includePageFill": false
+          }
+        }
+      ]
+    }
+  ]
+}

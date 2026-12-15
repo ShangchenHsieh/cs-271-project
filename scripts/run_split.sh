@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Full workflow for one split: label generation -> hidden states. Resumable (generate.py skips done ids).
 # From Windows:
-#   wsl -d Ubuntu -u root -- bash /mnt/c/Users/seank/Downloads/cs271-ttc-project/scripts/wsl.sh bash scripts/run_split.sh val
+#   wsl -d Ubuntu -u root -- bash <path-to-repo>/scripts/wsl.sh bash scripts/run_split.sh val
 # Then analyze (any split set):
 #   ... wsl.sh python scripts/analyze.py --gen runs/val/gen.jsonl --hidden runs/val/hidden.npz --outdir runs/val
 set -eo pipefail

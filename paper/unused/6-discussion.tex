@@ -1,0 +1,20 @@
+% =====================================================================
+\section{Discussion}
+\label{sec:discussion}
+% =====================================================================
+
+\textbf{Why ranking is not enough.} The text-only probe ranks problems about as well as the MATH level, yet its allocator does not beat uniform. Allocation needs to know how much accuracy the next tokens buy for each question: two questions with the same success rate at 1,024 tokens can differ in whether they are already solved at 512 tokens or need 2,048. A likely reason for the failure is that the text-only predictions for different budgets move together, so the predicted gain from more budget is coarse. \todo{support this, e.g., with the correlation between predicted and measured gain from $B=512$ to $1{,}024$ for both probes.}
+
+\textbf{When allocation helps.} At low cost, uniform allocation gives easy problems more than they need and hard problems much less, so moving tokens helps. At the cap, there is no larger budget to give to hard problems: the allocator can only take tokens from easy ones, and every prediction error costs accuracy. The split-half oracle confirms that the headroom is gone at this cost ($-0.1$ points on MATH-500). Per-question allocation therefore pays off when the average budget is well below the budget at which the hardest solvable problems saturate.
+
+\textbf{Practical use.} The hidden state is computed during the prefill, and the probe is a 16-dimensional projection with six logistic heads, so the overhead is negligible. The multiplier $\lambda$ sets the average cost, not the cost of each question. The serving system must expose an intermediate hidden state, which most hosted APIs do not.
+
+\textbf{Limitations.}
+\begin{itemize}
+  \item \textbf{One model and one domain.} We test only Qwen3-1.7B on MATH and make no claim about larger models, other families, or other tasks.
+  \item \textbf{Small pool and low cap.} With $K=4$, the split-half oracle can use at most $N=2$, and the 2,048-token cap stops 66\% of samples. Our finding that $N$ adds nothing may not hold with more samples or longer budgets.
+  \item \textbf{Small validation split.} All choices use 250 problems, and several allocators are close on \splitname{val}, so the choice of the main method has noise.
+  \item \textbf{Offline scoring.} Policies are scored by subsampling a fixed pool of samples, and cost is counted in tokens, not latency.
+  \item \textbf{Measurement.} The grader removes unit text, re-running the answer stage changes pass@1 by 0.5 to 1.4 points, and Qwen3 may have seen MATH in training.
+  \item \textbf{No transfer test.} We prepared 300 GSM8K problems for the proposed transfer test (RQ3) but did not label them because of compute limits.
+\end{itemize}

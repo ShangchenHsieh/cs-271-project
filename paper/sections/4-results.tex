@@ -1,0 +1,221 @@
+% =====================================================================
+\section{Results}
+\label{sec:results}
+% =====================================================================
+
+\subsection{Budget matters more for harder problems}
+\label{sec:budget}
+Figure~\ref{fig:budget} shows the accuracy of one sample (pass@1) on \splitname{val} at each budget. Accuracy rises from 0.27 at $B=256$ to 0.80 at $B=2{,}048$. Level~1 is close to its ceiling at $B=1{,}024$ (0.92), but Level~5 is still rising at $B=2{,}048$ (0.60), and only 6\% of its samples finish thinking within 2,048 tokens. Over all levels, 66\% of samples are cut at the cap. The answer stage is reliable: at most 0.1\% of samples have no boxed answer at any budget. Running the answer stage again on the same traces changed pass@1 by 0.5 to 1.4 points, which is a floor for the noise in our labels.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=\columnwidth, height=5.6cm,
+  xlabel={Thinking budget $B$ (tokens)}, ylabel={Accuracy of one sample},
+  xmin=200, xmax=2150, ymin=0, ymax=1,
+  xtick={256,512,768,1024,1536,2048},
+  xticklabels={256,512,768,1{,}024,1{,}536,2{,}048},
+  x tick label style={font=\scriptsize}, y tick label style={font=\scriptsize},
+  label style={font=\footnotesize},
+  grid=major, grid style={gray!20},
+  legend style={font=\scriptsize, at={(0.5,1.03)}, anchor=south, legend columns=3, column sep=4pt, draw=none},
+  mark size=1.6pt, thick]
+\addplot[color=blue!70!black, mark=*] coordinates {(256,0.565)(512,0.790)(768,0.875)(1024,0.920)(1536,0.950)(2048,0.945)};
+\addlegendentry{Level 1}
+\addplot[color=teal, mark=square*] coordinates {(256,0.380)(512,0.710)(768,0.775)(1024,0.855)(1536,0.895)(2048,0.900)};
+\addlegendentry{Level 2}
+\addplot[color=orange!90!black, mark=triangle*] coordinates {(256,0.155)(512,0.405)(768,0.600)(1024,0.690)(1536,0.795)(2048,0.835)};
+\addlegendentry{Level 3}
+\addplot[color=red!75!black, mark=diamond*] coordinates {(256,0.130)(512,0.255)(768,0.360)(1024,0.475)(1536,0.635)(2048,0.700)};
+\addlegendentry{Level 4}
+\addplot[color=violet, mark=pentagon*] coordinates {(256,0.100)(512,0.160)(768,0.240)(1024,0.320)(1536,0.475)(2048,0.600)};
+\addlegendentry{Level 5}
+\addplot[color=black, dashed, mark=none, very thick] coordinates {(256,0.266)(512,0.464)(768,0.570)(1024,0.652)(1536,0.750)(2048,0.796)};
+\addlegendentry{All}
+\end{axis}
+\end{tikzpicture}
+\caption{Accuracy of one sample by thinking budget and MATH level on \splitname{val} (50 problems per level, 4 samples each).}
+\label{fig:budget}
+\end{figure}
+
+At equal cost, one longer sample beats several shorter ones. For example, $N=2$ at $B=1{,}024$ costs 2,043 tokens per problem for 0.653 accuracy, but $N=1$ at $B=2{,}048$ costs 1,839 tokens for 0.796, and $N=4$ at $B=2{,}048$ reaches only 0.817 for 7,357 tokens. As expected from Section~\ref{sec:labels}, $N=2$ gives the same accuracy as $N=1$. Therefore the best uniform option at every cost up to 1,839 tokens has $N=1$.
+
+% ---------------------------------------------------------------------
+\subsection{RQ1: Predicting success before generation}
+\label{sec:rq1}
+
+Table~\ref{tab:rq1} compares the predictors at $B=1{,}024$. On \splitname{val}, the hidden-state probe reaches an AUROC of 0.873, compared with 0.782 for the text-only probe and 0.779 for the MATH level, and the bootstrap intervals do not overlap. Inside a level, where the level label carries no information, the probe reaches 0.818 vs.\ 0.722 for the text-only probe. The probe also has a lower Brier score (0.138 vs.\ 0.181). On MATH-500, the same pattern holds: AUROC 0.853 vs.\ 0.801, 0.805 vs.\ 0.741 inside a level, and Brier 0.150 vs.\ 0.178. The text-only probe is a strong baseline: it ranks problems as well as the level label without metadata, and it beats the level on MATH-500 (0.801 vs.\ 0.757).
+
+\begin{table}[t]
+\centering
+\caption{RQ1: predicting whether one sample at $B=1{,}024$ is correct. Per-sample scoring; 95\% bootstrap CIs over problems. Brier and ECE after temperature scaling. Higher AUROC is better; lower Brier and ECE are better.}
+\label{tab:rq1}
+\footnotesize
+\setlength{\tabcolsep}{2.6pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Predictor & AUROC & 95\% CI & In level & Brier & ECE \\
+\midrule
+\multicolumn{6}{@{}l}{\textit{\splitname{val} (250 problems)}} \\
+Text-only probe        & 0.782 & [0.726, 0.833] & 0.722 & 0.181 & 0.054 \\
+MATH level (ref.)      & 0.779 & [0.729, 0.824] & 0.500 & 0.179 & 0.049 \\
+Hidden, linear (L21)   & 0.873 & [0.836, 0.908] & 0.818 & 0.138 & 0.054 \\
+Hidden + text          & 0.874 & [0.836, 0.909] & 0.820 & 0.138 & 0.057 \\
+\midrule
+\multicolumn{6}{@{}l}{\textit{MATH-500 test (500 problems)}} \\
+Text-only probe        & 0.801 & [0.769, 0.833] & 0.741 & 0.178 & 0.056 \\
+MATH level (ref.)      & 0.757 & [0.721, 0.790] & 0.500 & 0.189 & 0.005 \\
+Hidden, linear (L21)   & 0.853 & [0.826, 0.879] & 0.805 & 0.150 & 0.033 \\
+Hidden + text          & 0.857 & [0.830, 0.883] & 0.808 & 0.149 & 0.030 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\textbf{A linear probe is enough.} The MLP and shared-direction probes (not shown) and the hidden + text probe are all within 0.005 AUROC of the linear probe on both splits. The extra capacity does not help with 1,000 training problems. \textbf{Layer.} In cross-validation on \splitname{probe\_train}, layers 14, 21, and 28 give about the same log loss, and layer 21 is the lowest. The information about difficulty is in the middle and later layers. \textbf{Calibration.} After temperature scaling, every predictor has an ECE of at most 0.057 on \splitname{val} and 0.056 on MATH-500. The level predictor is well calibrated on MATH-500 (0.005) but ranks poorly inside a level, which shows that calibration alone does not make a useful predictor.
+
+So the answer to RQ1 is yes for ranking: the hidden-state probe has a higher AUROC than the text-only baseline, also inside each level.
+
+% ---------------------------------------------------------------------
+\subsection{RQ2: Allocation at the same token cost}
+\label{sec:rq2}
+
+\begin{table*}[t]
+\centering
+\caption{RQ2: accuracy difference from the best uniform option in points, at the mean token cost of uniform $N=1$ with the budget in the column header. Brackets: paired bootstrap 95\% CIs. \textbf{Bold}: the CI lies above 0. \textit{Italic}: the CI lies below 0. ``Probe'' is the linear hidden-state probe. The main method was fixed on \splitname{val} before the test run.}
+\label{tab:rq2}
+\footnotesize
+\setlength{\tabcolsep}{3.2pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+ & $B=512$ & $B=768$ & $B=1{,}024$ & $B=1{,}536$ & $B=2{,}048$ \\
+\midrule
+\multicolumn{6}{@{}l}{\textit{\splitname{val} (250 problems): 517, 772, 1,021, 1,470, and 1,839 tokens per problem}} \\
+Text-only allocator & +1.3 {\scriptsize[$-$1.5, +4.2]} & $-$0.9 {\scriptsize[$-$3.4, +2.2]} & $-$1.9 {\scriptsize[$-$4.4, +1.3]} & $-$1.6 {\scriptsize[$-$3.5, +0.9]} & \textit{$-$3.0 {\scriptsize[$-$5.0, $-$1.1]}} \\
+MATH-level allocator (ref.) & +2.0 {\scriptsize[$-$0.2, +4.8]} & 0.0 {\scriptsize[$-$2.3, +2.5]} & $-$1.0 {\scriptsize[$-$2.7, +1.5]} & +1.6 {\scriptsize[$-$0.1, +3.3]} & 0.0 {\scriptsize[$-$0.4, +0.8]} \\
+Probe, joint & \textbf{+3.0 {\scriptsize[+0.9, +6.0]}} & \textbf{+3.3 {\scriptsize[+1.0, +6.0]}} & \textbf{+3.4 {\scriptsize[+0.7, +6.5]}} & +1.4 {\scriptsize[$-$0.5, +3.5]} & \textit{$-$2.1 {\scriptsize[$-$3.7, $-$0.3]}} \\
+Probe, B only & \textbf{+3.0 {\scriptsize[+0.9, +6.0]}} & \textbf{+3.3 {\scriptsize[+1.0, +6.0]}} & \textbf{+3.4 {\scriptsize[+0.7, +6.5]}} & \textbf{+1.6 {\scriptsize[+0.1, +3.7]}} & $-$0.5 {\scriptsize[$-$1.5, +0.7]} \\
+Probe, N only & 0.0 {\scriptsize[+0.0, +0.0]} & 0.0 {\scriptsize[+0.0, +0.0]} & 0.0 {\scriptsize[+0.0, +0.0]} & 0.0 {\scriptsize[+0.0, +0.0]} & 0.0 {\scriptsize[+0.0, +0.1]} \\
+Three-configuration selector & \textbf{+3.8 {\scriptsize[+2.2, +6.3]}} & \textbf{+2.9 {\scriptsize[+0.6, +5.3]}} & +2.0 {\scriptsize[+0.0, +4.3]} & \textbf{+2.6 {\scriptsize[+0.8, +4.5]}} & $-$0.3 {\scriptsize[$-$0.6, +0.3]} \\
+Shared-direction allocator & \textbf{+2.4 {\scriptsize[+0.7, +4.7]}} & +1.3 {\scriptsize[$-$0.8, +4.3]} & +2.2 {\scriptsize[$-$0.2, +5.0]} & \textbf{+2.5 {\scriptsize[+0.7, +4.4]}} & $-$0.4 {\scriptsize[$-$1.4, +0.7]} \\
+MLP allocator & \textbf{+4.3 {\scriptsize[+2.1, +7.1]}} & \textbf{+4.4 {\scriptsize[+1.5, +7.2]}} & +2.7 {\scriptsize[$-$0.2, +5.9]} & +0.6 {\scriptsize[$-$1.4, +3.0]} & \textit{$-$2.2 {\scriptsize[$-$4.2, $-$0.5]}} \\
+\textbf{Hidden + text allocator (main)} & \textbf{+4.0 {\scriptsize[+2.1, +7.0]}} & \textbf{+4.2 {\scriptsize[+1.5, +7.0]}} & +2.6 {\scriptsize[$-$0.3, +5.8]} & +0.5 {\scriptsize[$-$1.3, +2.6]} & $-$1.5 {\scriptsize[$-$3.3, +0.0]} \\
+\midrule
+Oracle, split-half & \textbf{+13.6 {\scriptsize[+11.2, +16.3]}} & \textbf{+12.9 {\scriptsize[+9.7, +16.1]}} & \textbf{+7.0 {\scriptsize[+4.3, +10.4]}} & +1.2 {\scriptsize[$-$0.1, +3.0]} & $-$0.5 {\scriptsize[$-$1.0, +0.2]} \\
+\midrule
+\multicolumn{6}{@{}l}{\textit{MATH-500 test (500 problems): 517, 773, 1,023, 1,479, and 1,865 tokens per problem}} \\
+Text-only allocator & \textbf{+1.9 {\scriptsize[+0.5, +3.8]}} & $-$0.8 {\scriptsize[$-$2.9, +1.2]} & $-$2.0 {\scriptsize[$-$3.7, $-$0.0]} & 0.0 {\scriptsize[$-$1.4, +1.5]} & \textit{$-$2.0 {\scriptsize[$-$3.1, $-$0.8]}} \\
+MATH-level allocator (ref.) & \textbf{+2.4 {\scriptsize[+1.0, +4.5]}} & 0.0 {\scriptsize[$-$2.1, +2.1]} & $-$1.2 {\scriptsize[$-$2.5, +0.1]} & \textbf{+1.4 {\scriptsize[+0.4, +2.5]}} & +0.1 {\scriptsize[$-$0.1, +0.5]} \\
+Probe, joint & \textbf{+5.6 {\scriptsize[+3.7, +7.8]}} & \textbf{+3.1 {\scriptsize[+1.1, +5.2]}} & +0.9 {\scriptsize[$-$0.7, +3.0]} & \textbf{+1.4 {\scriptsize[+0.2, +2.8]}} & \textit{$-$1.2 {\scriptsize[$-$2.0, $-$0.2]}} \\
+Probe, B only & \textbf{+5.6 {\scriptsize[+3.7, +7.8]}} & \textbf{+3.1 {\scriptsize[+1.1, +5.2]}} & +0.9 {\scriptsize[$-$0.7, +3.0]} & \textbf{+1.4 {\scriptsize[+0.2, +2.8]}} & $-$0.8 {\scriptsize[$-$1.6, +0.1]} \\
+Probe, N only & 0.0 {\scriptsize[+0.0, +0.0]} & 0.0 {\scriptsize[+0.0, +0.0]} & 0.0 {\scriptsize[+0.0, +0.0]} & 0.0 {\scriptsize[+0.0, +0.0]} & 0.0 {\scriptsize[+0.0, +0.0]} \\
+Three-configuration selector & \textbf{+5.0 {\scriptsize[+2.9, +7.1]}} & $-$0.3 {\scriptsize[$-$2.0, +1.6]} & $-$1.1 {\scriptsize[$-$2.3, +0.3]} & \textbf{+1.1 {\scriptsize[+0.1, +2.4]}} & +0.1 {\scriptsize[+0.0, +0.6]} \\
+Shared-direction allocator & \textbf{+5.4 {\scriptsize[+3.4, +7.7]}} & \textbf{+2.6 {\scriptsize[+0.8, +4.6]}} & +1.4 {\scriptsize[$-$0.1, +3.4]} & \textbf{+1.5 {\scriptsize[+0.4, +2.8]}} & $-$0.5 {\scriptsize[$-$1.3, +0.4]} \\
+MLP allocator & \textbf{+5.6 {\scriptsize[+3.6, +7.8]}} & \textbf{+4.2 {\scriptsize[+2.2, +6.4]}} & +1.7 {\scriptsize[$-$0.1, +3.8]} & +1.1 {\scriptsize[$-$0.4, +2.7]} & \textit{$-$2.2 {\scriptsize[$-$3.2, $-$0.9]}} \\
+\textbf{Hidden + text allocator (main)} & \textbf{+5.6 {\scriptsize[+3.8, +7.8]}} & \textbf{+3.9 {\scriptsize[+1.7, +6.0]}} & \textbf{+1.9 {\scriptsize[+0.1, +4.0]}} & \textbf{+1.8 {\scriptsize[+0.4, +3.2]}} & \textit{$-$1.1 {\scriptsize[$-$1.9, $-$0.1]}} \\
+\midrule
+Oracle, split-half & \textbf{+13.6 {\scriptsize[+11.7, +15.7]}} & \textbf{+9.6 {\scriptsize[+7.2, +11.8]}} & \textbf{+5.1 {\scriptsize[+3.5, +7.1]}} & \textbf{+2.2 {\scriptsize[+1.1, +3.4]}} & $-$0.1 {\scriptsize[$-$0.6, +0.6]} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Table~\ref{tab:rq2} gives the results on both splits, and Figure~\ref{fig:rq2} plots the test results of the main policies.
+
+\textbf{The main method beats uniform on the test set.} On MATH-500, the hidden + text allocator gains 5.6 points (CI 3.8 to 7.8) at 517 tokens, 3.9 at 773, 1.9 at 1,023, and 1.8 at 1,479. All four intervals exclude 0. On \splitname{val}, the same method gained 4.0, 4.2, 2.6, and 0.5 points at these costs, so the gain holds on new problems. At the three lower costs, it closes 41\%, 40\%, and 38\% of the gap between uniform and the split-half oracle.
+
+\textbf{The gain comes from the hidden state.} The text-only allocator gains 1.9 points at 517 tokens on MATH-500 and then loses: 2.0 points at 1,023 and 2.0 at 1,865 tokens. This repeats the pattern on \splitname{val}, where neither the text-only nor the level allocator beats uniform significantly at any cost. In contrast, every allocator that uses a hidden-state probe to choose from the full grid gains at 517 and 773 tokens on MATH-500, with intervals above 0.
+
+\textbf{Ranking is not enough.} The text-only probe ranks problems about as well as the MATH level, yet its allocator does not beat uniform. Allocation needs to know how much accuracy the next tokens buy for each question: two questions with the same success rate at 1,024 tokens can differ in whether they are already solved at 512 tokens or need 2,048. A likely reason is that allocation needs each problem's gain from more budget, not its success rate: the text-only probe and the level estimate the success rate well, but this gain only coarsely.
+
+\textbf{A fixed three-way split is less robust.} The three-configuration selector does well on \splitname{val} and at the lowest test cost (+5.0), but on MATH-500 it is near uniform at 773 and 1,023 tokens ($-0.3$ and $-1.1$). Choosing from the full grid for each question keeps the gain at these costs.
+
+\textbf{Near the cap, allocation does not help.} At the cost of uniform $B=2{,}048$, the main method is 1.1 points below uniform (CI $-1.9$ to $-0.1$), and the other allocators that use the hidden-state probe on the full grid lose 0.5 to 2.2 points. The split-half oracle gains nothing here either ($-0.1$), so the headroom itself is gone. At this cost there is no larger budget to give to hard problems: the allocator can only take tokens from easy ones, and every prediction error costs accuracy. Per-question allocation therefore pays off when the average budget is well below the budget at which the hardest solvable problems saturate.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[
+  width=\columnwidth, height=5.6cm,
+  xmode=log, log basis x=10,
+  xlabel={Mean tokens per problem (log scale)}, ylabel={Difference from uniform (points)},
+  xmin=450, xmax=2150, ymin=-4.5, ymax=16.5,
+  xtick={517,773,1023,1479,1865},
+  xticklabels={517,773,1{,}023,1{,}479,1{,}865},
+  x tick label style={font=\scriptsize}, y tick label style={font=\scriptsize},
+  label style={font=\footnotesize},
+  grid=major, grid style={gray!20},
+  legend style={font=\scriptsize, at={(0.98,0.97)}, anchor=north east},
+  mark size=1.7pt, thick,
+  error bars/y dir=both, error bars/y explicit,
+  error bars/error bar style={thin, solid}]
+% x values are the matched costs (517, 773, 1023, 1479, 1865) times 0.97/0.99/1.01/1.03, so the error bars do not overlap.
+\addplot[color=black, dashed, mark=o] coordinates {
+  (533,13.6) += (0,2.1) -= (0,1.9)
+  (796,9.6)  += (0,2.2) -= (0,2.4)
+  (1054,5.1) += (0,2.0) -= (0,1.6)
+  (1523,2.2) += (0,1.2) -= (0,1.1)
+  (1921,-0.1) += (0,0.7) -= (0,0.5)};
+\addlegendentry{Oracle, split-half}
+\addplot[color=blue!75!black, mark=*] coordinates {
+  (522,5.6) += (0,2.2) -= (0,1.8)
+  (781,3.9) += (0,2.1) -= (0,2.2)
+  (1033,1.9) += (0,2.1) -= (0,1.8)
+  (1494,1.8) += (0,1.4) -= (0,1.4)
+  (1884,-1.1) += (0,1.0) -= (0,0.8)};
+\addlegendentry{Hidden + text (main)}
+\addplot[color=teal, mark=triangle*] coordinates {
+  (512,5.0) += (0,2.1) -= (0,2.1)
+  (765,-0.3) += (0,1.9) -= (0,1.7)
+  (1013,-1.1) += (0,1.4) -= (0,1.2)
+  (1464,1.1) += (0,1.3) -= (0,1.0)
+  (1846,0.1) += (0,0.5) -= (0,0.1)};
+\addlegendentry{Three-configuration}
+\addplot[color=orange!85!black, mark=square*] coordinates {
+  (501,1.9) += (0,1.9) -= (0,1.4)
+  (750,-0.8) += (0,2.0) -= (0,2.1)
+  (992,-2.0) += (0,2.0) -= (0,1.7)
+  (1435,0.0) += (0,1.5) -= (0,1.4)
+  (1809,-2.0) += (0,1.2) -= (0,1.1)};
+\addlegendentry{Text-only}
+\addplot[gray, thin, no markers, forget plot, error bars/y dir=none] coordinates {(450,0)(2150,0)};
+\end{axis}
+\end{tikzpicture}
+\caption{MATH-500: accuracy difference from the best uniform option at five matched costs, with paired bootstrap 95\% CIs. Points are shifted slightly to the side for readability.}
+\label{fig:rq2}
+\end{figure}
+
+
+% ---------------------------------------------------------------------
+\subsection{Which axis gives the gain}
+\label{sec:axis}
+Choosing only the thinking budget (B only) gives the same result as choosing both $N$ and $B$ at the three lower costs on both splits, and at all but the highest cost on MATH-500. Where the two differ, B only is better. Choosing only the number of samples (N only) is never better than uniform. On \splitname{val}, the probe allocator never chose more than one sample at 772 tokens. The oracles agree: on \splitname{val}, the B-only split-half oracle is within 0.1 points of the joint oracle at every cost, and the in-sample N-only oracle equals uniform.
+
+Two facts explain this. First, a vote over two samples has the same expected accuracy as one sample (Section~\ref{sec:labels}), so $N=2$ doubles the cost for no gain. Second, with at most four samples, the vote adds little: at $B=2{,}048$, four samples gain 2.1 points over one sample at four times the cost (Section~\ref{sec:budget}). In this setting, an extra token does more, on average, in a longer trace than in another sample. So, in our setting, choosing both $N$ and $B$ gives no advantage over choosing $B$ alone: the joint allocator reduces to a B-only allocator.
+
+% ---------------------------------------------------------------------
+\subsection{Where the tokens go}
+\label{sec:levels}
+Table~\ref{tab:levels} shows how the main method spends tokens on MATH-500 at about 1,023 tokens per problem. It takes tokens from Levels 1 and 2 (774 and 948 tokens instead of about 1,010) and gives them to Levels 3 to 5. Level 4 gets the most (1,159 tokens), not Level 5 (1,095). Level 5 problems pay off only at long budgets: on \splitname{val}, Level 5 accuracy rises 8 points per step from $B=512$ to $1{,}024$, but 15.5 points from $1{,}024$ to $1{,}536$ (Figure~\ref{fig:budget}). At an average of about 1,000 tokens, the allocator cannot give most Level 5 problems such long budgets, so the tokens do more on Level 4. Accuracy falls by 2.4 and 3.1 points on Levels 1 and 2 and rises by 2.8, 2.5, and 6.5 points on Levels 3 to 5. This is the behavior the question groups in Section~\ref{sec:intro} predict: easy questions get less compute, middle and hard questions get more, and the questions that need more than the average budget can buy do not get the most.
+
+\begin{table}[t]
+\centering
+\caption{MATH-500 by level at about 1,023 tokens per problem: best uniform vs.\ the main method. The method's allocation spends 1,052 tokens per problem on average, so its overall gain differs from the matched-cost value in Table~\ref{tab:rq2} (+1.9).}
+\label{tab:levels}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}crccrrr@{}}
+\toprule
+ & & \multicolumn{3}{c}{Accuracy} & \multicolumn{2}{c}{Tokens per problem} \\
+\cmidrule(lr){3-5}\cmidrule(l){6-7}
+Level & $n$ & Uniform & Method & $\Delta$ (pts) & Uniform & Method \\
+\midrule
+1 & 43  & 0.884 & 0.860 & $-2.4$ & 1,005 & 774 \\
+2 & 90  & 0.864 & 0.833 & $-3.1$ & 1,015 & 948 \\
+3 & 105 & 0.755 & 0.783 & $+2.8$ & 1,026 & 1,071 \\
+4 & 128 & 0.553 & 0.578 & $+2.5$ & 1,026 & 1,159 \\
+5 & 134 & 0.304 & 0.369 & $+6.5$ & 1,029 & 1,095 \\
+\midrule
+All & 500 & 0.613 & 0.635 & $+2.2$ & 1,023 & 1,052 \\
+\bottomrule
+\end{tabular}
+\end{table}

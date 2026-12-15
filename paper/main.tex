@@ -1,0 +1,67 @@
+% =====================================================================
+% Difficulty-Aware Allocation of Test-Time Compute for Small LMs
+% CS 271 final paper (draft). IEEE conference format (IEEEtran).
+%
+% Build:  latexmk -pdf main.tex      (or upload the paper/ folder to Overleaf)
+% Source of every number: the Phase 2 and Phase 3 docs and runs/*/report.md.
+% =====================================================================
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage[T1]{fontenc}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{arrows.meta,positioning,fit,calc}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+% ---- Notation --------------------------------------------------------
+\newcommand{\acc}{\mathrm{acc}}
+\newcommand{\cost}{c}
+\newcommand{\estacc}{\widehat{\mathrm{acc}}}
+\newcommand{\estcost}{\widehat{c}}
+\newcommand{\Budgets}{\mathcal{B}}
+\newcommand{\Options}{\mathcal{O}}
+\newcommand{\phat}{\hat{p}}
+\newcommand{\splitname}[1]{\texttt{#1}}
+
+\begin{document}
+
+\title{Difficulty-Aware Allocation of Test-Time Compute\\for Small Language Models}
+
+\author{\IEEEauthorblockN{Shang-Chen Hsieh}
+\IEEEauthorblockA{\textit{Department of Computer Science} \\
+\textit{San Jos\'e State University}\\
+San Jose, CA, USA \\
+shang-chen.hsieh@sjsu.edu}}
+
+\maketitle
+
+\begin{abstract}
+Reasoning language models answer math questions more accurately when they spend more tokens at test time, but most systems give every question the same budget. We ask whether a small model can tell, before it starts to reason, how much compute a question needs. We train a linear probe on the hidden state of the last prompt token of Qwen3-1.7B. For six thinking budgets from 256 to 2,048 tokens, the probe predicts the chance that one sample is correct. Calibrated maps turn these predictions into the expected accuracy and token cost of 24 options (one to four samples with majority vote, at each budget), and one allocation rule picks an option for each question under an average token budget. On MATH-500, the probe reaches an AUROC of 0.853, compared with 0.801 for a probe that reads only the question text (0.805 vs.\ 0.741 inside each MATH level). The allocator, fixed on a validation split before a single test run, gains 5.6 accuracy points (95\% CI 3.8 to 7.8) over the best uniform budget at 517 tokens per question, and 1.8 to 3.9 points from 773 to 1,479 tokens. This closes about 40\% of the gap to a split-half oracle at the three lower costs. All of the gain comes from the thinking budget: choosing the number of samples per question adds nothing at equal cost. Near the 2,048-token cap, the allocator is 1.1 points below uniform.
+\end{abstract}
+
+
+\input{sections/1-introduction}
+\input{sections/2-methodology}
+\input{sections/3-experiments}
+\input{sections/4-results}
+\input{sections/5-conclusion}
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+% The paper keeps only Abstract, Introduction, Methodology, Experiments, Results, and Conclusion.
+% Earlier Related Work, Discussion, and Appendix drafts are in unused/.
+% unused/appendix.tex still holds the settings, MLflow, and prompt tables if you want them back:
+% \appendices
+% \input{unused/appendix}
+
+\end{document}

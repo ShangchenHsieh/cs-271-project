@@ -1,0 +1,11 @@
+% =====================================================================
+\section{Related Work}
+\label{sec:related}
+% =====================================================================
+% TODO: check each description against the papers before submission.
+
+\textbf{Test-time scaling.} Self-consistency takes a majority vote over sampled reasoning paths~\cite{wang2023selfconsistency}. Snell et~al.~\cite{snell2025scaling} show that the best use of test-time compute depends on question difficulty, but they estimate difficulty from verifier scores of samples, so the samples must exist before the allocation. Budget forcing~\cite{muennighoff2025s1} controls the length of thinking by ending it early or extending it. We use the first part to create several budgets from one trace.
+
+\textbf{Difficulty prediction before generation.} Several recent works read difficulty from the hidden states of the LM before it generates. Damani et~al.~\cite{damani2025learning} train predictors on hidden states to allocate best-of-$k$ samples and to route between decoding procedures. Zhu et~al.~\cite{zhu2025already} estimate difficulty from the initial hidden state and use it to guide self-consistency. Lugoloobi et~al.~\cite{lugoloobi2026encode} show that pre-generation activations predict success and use them to route questions between models, at up to 70\% lower cost on MATH. DiffAdapt~\cite{liu2026diffadapt} classifies each question as easy, normal, or hard with a probe and uses one of three fixed inference strategies for each class.
+
+\textbf{Gap.} These methods adapt the number of samples, pick one of a few fixed strategies, or pick a model. We found no study that uses one pre-generation probe to choose both $N$ and $B$ for each question from the full grid, under one global token budget, and compares the result with uniform and single-axis policies at the same cost.

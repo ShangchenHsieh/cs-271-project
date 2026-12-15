@@ -1,0 +1,12 @@
+% =====================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+% =====================================================================
+
+A small reasoning model can tell, before it starts to reason, how much thinking a math question needs. A linear probe on the pre-generation hidden state of Qwen3-1.7B lets a simple allocator beat the best uniform budget on MATH-500 by 5.6 points at 517 tokens per question and by 1.8 to 3.9 points up to 1,479 tokens, which closes about 40\% of the gap to a split-half oracle at the lower costs. We found three things. First, the hidden state predicts success better than the question text, also inside each difficulty level (AUROC 0.805 vs.\ 0.741 on MATH-500). Second, a good ranking is not enough: a text-only allocator with a fair AUROC does not beat uniform, while the hidden-state allocators do. Third, with four samples and a 2,048-token cap, all of the gain comes from the thinking budget, and choosing the number of samples per question adds nothing at equal cost.
+
+\textbf{Practical use.} The hidden state is computed during the prefill, and the probe is a 16-dimensional projection with six logistic heads, so the overhead is negligible. The multiplier $\lambda$ sets the average cost, not the cost of each question, and the serving system must expose an intermediate hidden state, which hosted services such as Amazon Bedrock and Azure AI Foundry do not.
+
+\textbf{Limitations.} We test one model (Qwen3-1.7B) on one domain (MATH). With $K=4$ samples, the split-half oracle can use at most $N=2$, and the 2,048-token cap stops 66\% of samples, so our finding that $N$ adds nothing may not hold with more samples or longer budgets. All choices use 250 validation problems, on which several allocators are close. Policies are scored offline by subsampling a fixed pool of samples, and cost is counted in tokens, not latency. The grader removes unit text, re-running the answer stage changes pass@1 by 0.5 to 1.4 points, and Qwen3 may have seen MATH in training. We prepared 300 GSM8K problems for the proposed transfer test (RQ3) but did not label them because of compute limits.
+
+\textbf{Future work.} The most important next steps are to test transfer to GSM8K with recalibration on a small labeled set, to repeat the study with more samples and a 4,096-token cap to give the sample-count axis a fair chance, and to test other models and tasks.

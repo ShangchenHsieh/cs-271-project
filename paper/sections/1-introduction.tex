@@ -1,0 +1,28 @@
+% =====================================================================
+\section{Introduction}
+\label{sec:intro}
+% =====================================================================
+
+Reasoning language models (LMs) answer harder math questions when they use more compute at test time. They can write a longer chain of thought, or generate several answers and take a majority vote~\cite{wang2023selfconsistency,snell2025scaling,muennighoff2025s1}. Models such as Qwen3~\cite{yang2025qwen3} often think for hundreds or thousands of tokens before they answer.
+
+Most systems give every question the same compute. This wastes tokens on easy questions, which reasoning models often overthink, and gives too little compute to hard ones. The problem matters most for small LMs, with fewer than 2 billion parameters, which run on low-cost and on-device hardware where each token costs time and energy.
+
+Two settings control the compute for one question: the \emph{sample count} $N$, the number of answers combined by majority vote, and the \emph{reasoning budget} $B$, the maximum number of thinking tokens in one sample. They help different questions. An easy question needs one short sample. Some questions fail only because the thinking stops too early, so they need a larger $B$. Others are correct in only some samples, so a vote can help. Some are almost never correct, and more compute is wasted on them. A good allocator must know which group a question is in \emph{before} it spends the compute.
+
+Prior work points in this direction. Snell et~al.~\cite{snell2025scaling} show that the best use of test-time compute depends on question difficulty, but they estimate difficulty from verifier scores of samples, so the samples must exist before the allocation. Other methods read difficulty from hidden states before generation: Damani et~al.~\cite{damani2025learning} use it to allocate best-of-$k$ samples and to route between decoding procedures, Zhu et~al.~\cite{zhu2025already} to guide self-consistency, Lugoloobi et~al.~\cite{lugoloobi2026encode} to route questions between models, and DiffAdapt~\cite{liu2026diffadapt} to pick one of three fixed strategies. We found no study that chooses both $N$ and $B$ for each question from the full grid under one global token budget, and compares the result with uniform and single-axis policies at the same cost.
+
+We ask whether the LM itself can tell. Our method reads the hidden state of the last prompt token, which the LM computes anyway when it reads the question. A linear probe on this state predicts $p(q,B)$, the chance that one sample at budget $B$ is correct. Calibrated maps turn the predictions into the expected accuracy and token cost of each option $(N,B)$. One allocation rule then picks an option for each question, so that the average cost meets a target. The LM stays frozen, and the probe adds one small matrix-vector product per question.
+
+We study Qwen3-1.7B~\cite{yang2025qwen3} on the MATH benchmark~\cite{hendrycks2021math} and ask two research questions:
+\begin{itemize}
+  \item \textbf{RQ1 (prediction).} How well does the hidden-state probe predict the success of one sample at each budget, in ranking (AUROC) and in calibration (Brier score and expected calibration error)? Is it better than a probe that reads only the question text, also inside each MATH difficulty level?
+  \item \textbf{RQ2 (allocation).} At the same average token cost, does allocation with the probe beat the best uniform setting? Which axis, $N$ or $B$, gives the gain, and what fraction of the gap to an oracle does the probe close?
+\end{itemize}
+
+We make all choices on a validation split and evaluate the frozen method once on MATH-500~\cite{lightman2024verify}. Our contributions are:
+\begin{enumerate}
+  \item A per-budget difficulty probe on the pre-generation hidden state of a 1.7B reasoning model. On MATH-500 it reaches an AUROC of 0.853, compared with 0.801 for a text-only probe, and 0.805 vs.\ 0.741 inside a MATH level.
+  \item One allocation rule that covers uniform, single-axis, three-configuration, and oracle policies, evaluated at matched cost against a split-half oracle with paired bootstrap tests.
+  \item Evidence that the probe makes allocation pay off. On MATH-500, the frozen method gains 5.6 points (95\% CI 3.8 to 7.8) over the best uniform budget at 517 tokens per question and closes about 40\% of the gap to the oracle at the three lower costs. A text-only allocator does not beat uniform, and all of the gain comes from the reasoning budget.
+\end{enumerate}
+Code, data splits, and labels are public (Section~\ref{sec:repro}).

@@ -1,0 +1,42 @@
+% =====================================================================
+\section{Experiments}
+\label{sec:experiments}
+% =====================================================================
+
+\subsection{Datasets and splits}
+MATH~\cite{hendrycks2021math} has 12,500 competition problems in 7 subjects and 5 difficulty levels. We extract the reference answer from the last \verb|\boxed{}| of each solution. We remove 2 training problems without a level, 1 duplicate, and 1 training problem that also occurs in the test split, which leaves 7,496 training problems. MATH-500~\cite{lightman2024verify} lies entirely in the MATH test split, so the other 4,500 test problems form the validation pool. Table~\ref{tab:splits} gives the three splits. All random choices use seed 271.
+
+\begin{table}[t]
+\centering
+\caption{Data splits. $K=4$ thinking traces per problem in every split. Token counts are thinking tokens.}
+\label{tab:splits}
+\footnotesize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{2.75cm}rrl@{}}
+\toprule
+Split & Source & Problems & Tokens & Role \\
+\midrule
+\splitname{probe\_train} & MATH train, 200 per level & 1,000 & 7.2\,M & Fit probes \\
+\splitname{val} & MATH test without MATH-500, 50 per level & 250 & 1.8\,M & All choices \\
+\splitname{test} & MATH-500 (levels 1--5: 43/90/105/128/134) & 500 & 3.7\,M & Final, once \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Protocol}
+We fit the probes and choose their settings on \splitname{probe\_train}, make every other choice on \splitname{val}, and use MATH-500 once. Before the test run, we fixed the main method: the joint allocator with the largest average gain over uniform on \splitname{val}. This was the hidden + text allocator. For the test run, we refit the probes on \splitname{probe\_train}, fit the maps on all of \splitname{val}, and scored MATH-500 once.
+
+
+\subsection{Baselines}
+All allocators use rule~\eqref{eq:alloc} with the same maps, so they differ only in their estimates. We compare the \emph{best uniform} option (the control), the \emph{text-only} and \emph{MATH-level} allocators, the probe allocator restricted to one axis (\emph{B only} and \emph{N only}), the DiffAdapt-like \emph{three-configuration selector}, and a \emph{split-half oracle}. The oracle chooses options on 2 of the 4 samples and is scored on the other 2, over all 3 pairings and both directions, so $N\le 2$. Each selection estimate is shrunk toward the option mean with one pseudo-sample, so that a problem with 0 of 2 correct everywhere does not default to the cheapest option. An in-sample oracle also profits from sampling luck (up to +23 points on \splitname{val}), so the split-half oracle is our reference bound.
+
+\subsection{Metrics}
+\textbf{RQ1.} Each sample is one outcome (1 correct, 0 wrong). We score samples, not the success rate of each problem, because that rate is noisy with $K=4$. The AUROC is the probability that a random correct sample gets a higher prediction than a random wrong sample. The \emph{AUROC inside level} is the mean of the AUROCs inside each MATH level. It shows whether a predictor knows more than the level: the level predictor scores 0.5 here. The Brier score is the mean of $(\phat-\text{outcome})^2$. The expected calibration error (ECE) puts the predictions into 10 bins of equal width and averages $|\text{mean prediction} - \text{fraction correct}|$ over the bins, weighted by bin size. We report Brier and ECE after temperature scaling.
+
+\textbf{RQ2.} We compare policies at the mean token cost of uniform $N=1$ with $B = 512$, 768, 1,024, 1,536, and 2,048. These costs are 517, 772, 1,021, 1,470, and 1,839 tokens per problem on \splitname{val}, and 517, 773, 1,023, 1,479, and 1,865 on MATH-500. At $B=256$ all policies have the same single option, so we omit it. We report the accuracy difference from best uniform and the fraction of the oracle gap that a method closes, $(\text{method}-\text{uniform})/(\text{oracle}-\text{uniform})$.
+
+\textbf{Statistics.} Confidence intervals come from 1,000 bootstrap resamples of the questions (seed 0), with 95\% percentile intervals. For differences between policies, both policies use the same resampled questions in each repeat (paired bootstrap). If the interval of a difference does not include 0, the difference is significant at about the 5\% level.
+
+\subsection{Implementation and reproducibility}
+\label{sec:repro}
+Generation uses vLLM on one NVIDIA RTX 3070 (8\,GB) in WSL2, at about 1,190 thinking tokens per second with 32 parallel sequences. Labeling took 1.91 GPU hours for \splitname{probe\_train} and 0.98 for MATH-500; the \splitname{val} traces were cached from an earlier run. The probes use scikit-learn. The repository \url{https://github.com/ShangchenHsieh/cs-271-project} contains the code, the fixed splits, the generated labels, and the reports with every number in this paper. Package versions are pinned in \texttt{requirements-lock.txt}, all runs are logged with MLflow, and all random choices use seed 271.

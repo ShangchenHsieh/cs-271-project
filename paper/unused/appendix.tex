@@ -1,0 +1,105 @@
+% =====================================================================
+% Appendices (IEEEtran: \appendices is called in main.tex)
+% =====================================================================
+
+\section{Reproducibility}
+\label{sec:repro}
+{\raggedright
+
+The repository \url{https://github.com/ShangchenHsieh/cs-271-project} contains the code, the fixed data splits (\texttt{data/splits/}), the generated labels (\texttt{runs/<split>/gen.jsonl}), and the reports with all numbers in this paper. Large files that can be regenerated (thinking-trace caches and hidden-state arrays) are not committed. All random choices use seed 271; the bootstrap uses seed 0.
+
+\textbf{Environment.} Generation, hidden-state extraction, and grading run in WSL2 (Ubuntu) with the packages pinned in \texttt{requirements-lock.txt}. The analysis runs in a separate Python 3.12 environment. \texttt{scripts/test\_workflow.py} runs 37 CPU tests of the pipeline.
+
+\textbf{Steps.}
+\begin{enumerate}
+  \item \texttt{python scripts/prepare\_data.py}: downloads MATH and GSM8K, cleans them, and writes the splits.
+  \item \texttt{bash scripts/run\_split.sh <split>} for \texttt{probe\_train}, \texttt{val}, and \texttt{test\_math500}: generates $K=4$ traces with budget forcing and the answer stage, grades them, and extracts the hidden states (layers 7, 14, 21, 28). About 1.9 GPU hours for \texttt{probe\_train} and 1.0 for MATH-500 on an RTX 3070.
+  \item \texttt{python scripts/baselines.py -{}-outdir runs/baselines}: text-only, prompt-length, and level predictors, uniform and oracle allocation on \splitname{val}.
+  \item \todo{Phase 3 scripts: probe tuning (linear, shared direction, MLP), allocation on \splitname{val}, freezing (\texttt{frozen.json}), and the single MATH-500 run. Push them to the repository and list the commands here.}
+  \item \texttt{mlflow ui -{}-backend-store-uri sqlite:///runs/mlflow/mlflow.db}: opens the experiment logs (7 experiments, Table~\ref{tab:mlflow}).
+\end{enumerate}
+\par}
+
+\begin{table}[h]
+\centering
+\caption{MLflow experiments.}
+\label{tab:mlflow}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\ttfamily\scriptsize}l r >{\raggedright\arraybackslash}p{0.29\columnwidth}@{}}
+\toprule
+\multicolumn{1}{@{}l}{\normalfont\footnotesize Experiment} & Runs & One run per \\
+\midrule
+label-generation & 3 & split \\
+phase3-rq1-linear-probe-tuning & 253 & (layer, $k$, $C$), plus a summary \\
+phase3-rq1-shared-probe-tuning & 64 & ($k$, $C$) \\
+phase3-rq1-mlp-probe & 9 & MLP setting, plus the selected one \\
+phase3-rq1-probe-eval & 11 & predictor \\
+phase3-rq2-allocation-val & 13 & allocation policy \\
+phase3-final-test-math500 & 20 & predictor and policy on MATH-500 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Settings}
+\label{app:setup}
+
+\begin{table}[h]
+\centering
+\caption{Hardware and software.}
+\label{tab:hw}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{0.62\columnwidth}@{}}
+\toprule
+GPU & NVIDIA GeForce RTX 3070, 8\,GB (CUDA 13.0) \\
+CPU, memory & Intel Core i9-12900K, 64\,GB RAM \\
+OS & Windows 11 Pro; generation in WSL2 (Ubuntu 26.04) \\
+Python & 3.12.16 \\
+vLLM & 0.33.0 (batched generation, budget forcing) \\
+PyTorch & 2.14.0 \\
+Transformers & 5.20.2 (tokenizer, hidden states) \\
+math-verify & 0.9.0 (SymPy 1.14.0) \\
+scikit-learn & 1.9.1 \\
+MLflow & 3.18 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption{Generation, predictor, and allocator settings.}
+\label{tab:hparams}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{0.62\columnwidth}@{}}
+\toprule
+Model & Qwen3-1.7B, bf16, thinking mode \\
+Sampling & temperature 0.6, top-$p$ 0.95, top-$k$ 20, seed 271 \\
+Traces & $K=4$ per problem, up to 2,048 thinking tokens \\
+Budgets & 256, 512, 768, 1,024, 1,536, 2,048 (cuts of one trace) \\
+Answer stage & prefill \texttt{**Final Answer**} and \verb|\boxed{|; at most 48 tokens \\
+vLLM & max\_model\_len 4,096; gpu\_memory\_utilization 0.85; max\_num\_seqs 32; prefix caching \\
+Linear probe & layer 21, standardize, PCA $k=16$, soft-label logistic regression, $C=0.001$--$0.003$ \\
+MLP probe & width 128, L2 0.3, 25 epochs, Adam \\
+Text-only probe & TF-IDF (1-2 grams, min.\ df 3, sublinear TF) + log prompt length; $C=3$ ($C=1$ at $B=256$) \\
+Maps & isotonic regression per option, 5-fold cross-fit on \splitname{val}, stratified by level \\
+Allocator & $\arg\max_o \estacc - \lambda\estcost$; $\lambda \in \{0\} \cup$ 200 log-spaced values in $[10^{-7}, 10^{-1}] \cup \{\infty\}$; upper concave hull \\
+Bootstrap & 1,000 paired resamples of questions, seed 0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Prompt}
+\label{app:prompt}
+Each problem is followed by the instruction below and wrapped in the Qwen3 chat template with thinking mode on.
+\begin{quote}\small
+\texttt{<problem>}\\
+\texttt{Please reason step by step, and put your final answer within \textbackslash boxed\{\}.}
+\end{quote}
+When a trace is cut at budget $B$, we append:
+\begin{quote}\small
+\texttt{Considering the limited time by the user, I have to give the solution based on the thinking directly now.}\\
+\texttt{</think>}
+\end{quote}
+The answer then starts with \texttt{**Final Answer**} on one line and \verb|\boxed{| on the next.

@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# One-time setup inside WSL2 Ubuntu. Run from Windows:
-#   wsl -d Ubuntu -u root -- bash /mnt/c/Users/seank/Downloads/cs271-ttc-project/scripts/setup_wsl.sh
-# The venv lives on the Linux filesystem (~/ttc-venv) for speed; the project stays on C:.
+# One-time setup on Linux or inside WSL2 Ubuntu.
+# From Windows (WSL2):  wsl -d Ubuntu -u root -- bash <path-to-repo>/scripts/setup_wsl.sh
+# On native Linux:      bash scripts/setup_wsl.sh
+# The venv lives on the Linux filesystem (~/ttc-venv) for speed.
 set -euo pipefail
-PROJ=/mnt/c/Users/seank/Downloads/cs271-ttc-project
+PROJ="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 # torch.compile/Triton need a C compiler
 command -v gcc >/dev/null 2>&1 || { export DEBIAN_FRONTEND=noninteractive; apt-get update -qq; apt-get install -y -qq build-essential python3-dev; }
 if ! command -v uv >/dev/null 2>&1 && [ ! -x "$HOME/.local/bin/uv" ]; then

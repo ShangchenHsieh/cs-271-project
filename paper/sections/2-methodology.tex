@@ -1,0 +1,101 @@
+% =====================================================================
+\section{Methodology}
+\label{sec:method}
+% =====================================================================
+
+Figure~\ref{fig:pipeline} gives an overview. Offline, we generate labels with the LM and fit a probe and calibration maps. At test time, the probe reads one hidden state per question, and the allocator chooses an option $(N,B)$ before any token is generated.
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[
+  font=\footnotesize,
+  box/.style={draw, rounded corners=2pt, align=center, text width=2.35cm, minimum height=1.25cm, inner sep=3pt},
+  run/.style={box, fill=blue!6},
+  off/.style={box, fill=orange!8},
+  arr/.style={-{Stealth[length=2mm]}, thick},
+  node distance=0.42cm]
+  % test-time row
+  \node[run] (q)   {Question $q$\\(MATH problem + instruction)};
+  \node[run, right=of q] (lm)  {Qwen3-1.7B prefill\\(frozen)};
+  \node[run, right=of lm] (h)   {$h_q$: layer 21,\\last prompt token};
+  \node[run, right=of h] (pr)  {Probe: PCA-16 +\\6 logistic heads\\$\to \phat(q,B)$};
+  \node[run, right=of pr] (map) {Isotonic maps\\$\to \estacc,\ \estcost$\\for 24 options};
+  \node[run, right=of map] (al) {Pick $(N_q,B_q)$ with\\the best score\\$\estacc - \lambda\,\estcost$};
+  \node[run, below=0.55cm of al] (gen) {Generate $N_q$ samples,\\think $\le B_q$ tokens,\\majority vote};
+  \draw[arr] (q) -- (lm); \draw[arr] (lm) -- (h); \draw[arr] (h) -- (pr);
+  \draw[arr] (pr) -- (map); \draw[arr] (map) -- (al); \draw[arr] (al) -- (gen);
+  % offline row
+  \node[off, below=1.9cm of h] (lab) {$K{=}4$ traces $\le$2,048 tokens; cut at 6 budgets; grade};
+  \node[off, left=of lab] (tr) {\splitname{probe\_train}\\1,000 MATH problems};
+  \node[off, right=of lab] (y) {Labels $y(q,B)$\\(success rate)};
+  \node[off, right=of y] (val) {\splitname{val}: measured\\acc.\ and cost of\\24 options};
+  \draw[arr] (tr) -- (lab); \draw[arr] (lab) -- (y);
+  \draw[arr] (y) -- node[left, font=\scriptsize]{fit (soft labels)} (pr);
+  \draw[arr] (val) -- node[left, font=\scriptsize]{fit (cross-fitted)} (map);
+  % labels
+  \node[anchor=south west, font=\scriptsize\itshape] at ($(q.north west)+(0,0.05)$) {Test time: before any token is generated};
+  \node[anchor=north west, font=\scriptsize\itshape] at ($(tr.south west)+(0,-0.05)$) {Offline: label generation and fitting};
+\end{tikzpicture}
+\caption{Method overview. Offline (orange), the LM generates four thinking traces per training problem. Each trace is cut at six budgets, and the graded answers give the labels $y(q,B)$. At test time (blue), the probe reads the hidden state of the last prompt token, and the allocator picks the number of samples $N_q$ and the thinking budget $B_q$ for each question. The multiplier $\lambda$ sets the average token cost.}
+\label{fig:pipeline}
+\end{figure*}
+
+% ---------------------------------------------------------------------
+\subsection{Problem formulation}
+\label{sec:formulation}
+
+For each question $q$, the system chooses an \emph{option} $(N,B)$: it generates $N$ samples, each with at most $B$ thinking tokens, and returns the majority answer. We use $N \in \{1,2,3,4\}$ and $B \in \{256, 512, 768, 1{,}024, 1{,}536, 2{,}048\}$, so there are 24 options. Each option has an accuracy, the chance that the returned answer is correct, and a cost, the number of tokens it generates. The goal is to choose one option per question so that the average accuracy is as high as possible while the average cost stays within a target.
+
+Before generation, we only have estimates of accuracy and cost, written $\estacc$ and $\estcost$ (Sections~\ref{sec:probes} and~\ref{sec:calib}). Given these estimates, one rule chooses the option for each question:
+\begin{equation}
+(N_q, B_q) = \arg\max_{(N,B)}\ \bigl[\,\estacc(q,N,B) - \lambda\cdot\estcost(q,N,B)\,\bigr].
+\label{eq:alloc}
+\end{equation}
+The number $\lambda$ is the price of one token. A larger $\lambda$ makes the rule choose cheaper options. We try many values of $\lambda$ (0, 200 values from $10^{-7}$ to $10^{-1}$ on a log scale, and $\infty$). Each value gives one average cost and one average accuracy, measured on the real outcomes. Because a system can switch between two settings at random, we connect the best points into a curve (the upper concave hull) and compare policies at the same average cost.
+
+The same rule gives every policy we study. They differ only in the estimates or in the options they may choose:
+\begin{itemize}
+  \item \textbf{Uniform:} the same estimate for every question, so every question gets the same option.
+  \item \textbf{Single-axis:} \emph{B only} fixes $N=1$; \emph{N only} fixes $B$.
+  \item \textbf{Three-configuration:} three fixed options, one for each predicted difficulty class (Section~\ref{sec:calib}).
+  \item \textbf{Oracle:} the estimates are the measured outcomes.
+\end{itemize}
+This gives the main argument of the paper. A single-axis policy is also a joint policy, so with perfect estimates, choosing both $N$ and $B$ can never be worse than choosing one of them. The open question is whether prediction errors remove this advantage. RQ1 measures the errors, and RQ2 measures their effect on allocation.
+
+% ---------------------------------------------------------------------
+\subsection{Model, budget forcing, and labels}
+\label{sec:labels}
+
+We use Qwen3-1.7B~\cite{yang2025qwen3} in bf16 with thinking mode on. The same weights give the samples and the hidden states. The prompt is the problem followed by ``Please reason step by step, and put your final answer within \verb|\boxed{}|.'' in the Qwen3 chat template. We sample with temperature 0.6, top-$p$ 0.95, and top-$k$ 20, the Qwen3 settings for thinking mode.
+
+\textbf{Budget forcing.} We use the early-stop part of budget forcing~\cite{muennighoff2025s1}. For each problem we generate $K=4$ thinking traces of up to 2,048 tokens. To get a sample at a smaller budget $B$, we cut the trace. A trace that ends before $B$ keeps its own end. Otherwise we cut it at $B$ and append Qwen's early-exit sentence (``Considering the limited time by the user, I have to give the solution based on the thinking directly now.'') and the end-of-thinking tag. All six budgets reuse the same trace, so one generation gives labels for every budget.
+
+\textbf{Answer stage.} After the thinking, we prefill the answer with ``\texttt{**Final Answer**}'' and ``\verb|\boxed{|'' and allow at most 48 more tokens. Without this step, Qwen3 writes a new solution of about 450 tokens after the thinking. That solution derives the answer again, so $B$ no longer limits the compute. In a 50-problem pilot, 44\% of such free-form answers also reached a 512-token cap before the box.
+
+\textbf{Grading.} We compare the last \verb|\boxed{}| answer with the reference, first by normalized string match and then by the symbolic checker math-verify. The normalizer removes unit text, so ``18 inches'' matches ``18''.
+
+\textbf{Labels, accuracy, and cost.} The label $y(q,B)$ is the fraction of the 4 samples at budget $B$ that are correct. The accuracy of option $(N,B)$ is the average majority-vote accuracy over every way to choose $N$ of the 4 samples. Votes group answers by normalized string, and a tie counts as a random pick among the tied answers. The cost of option $(N,B)$ is $N$ times the average number of tokens one sample uses at budget $B$ (thinking plus answer). We count the tokens that are actually generated, not the maximum, because many traces end before $B$.
+
+One consequence matters later. With $N=2$, two samples that agree return their answer, and two samples that disagree each win half the time. The expected accuracy is therefore the same as for one sample, at twice the cost.
+
+% ---------------------------------------------------------------------
+\subsection{Difficulty probes}
+\label{sec:probes}
+
+\textbf{Input.} The probe reads the hidden state at the last prompt token from one of the layers 7, 14, 21, and 28 (of 28). The LM computes this state while it reads the question, before it generates any token.
+
+\textbf{Linear probe.} We standardize the hidden state, reduce it to $k$ numbers with PCA, and fit one logistic regression for each budget. The output $\phat(q,B)$ is the predicted chance that one sample at budget $B$ is correct. The regression is trained with soft labels: a problem with success rate $y$ counts as $y$ correct and $1-y$ wrong examples. An L2 penalty, with strength set by $C$, keeps the weights small.
+
+\textbf{Model selection.} We tried every combination of layer, $k\in\{4,8,\dots,256\}$, and regularization strength $C$ from $10^{-4}$ to $1$ (chosen separately for each budget), 252 settings in total. We scored each setting by the soft log loss in 5-fold cross-validation on \splitname{probe\_train} only. The selected probe uses layer 21, $k=16$, and $C$ between 0.001 and 0.003 depending on the budget.
+
+\textbf{Variants.} To test whether a linear probe is too weak, we also fit three variants on the same data: a \emph{shared-direction} probe, tuned over $k$ and $C$ (64 settings); an \emph{MLP} probe, tuned over width (32 or 128) and L2 penalty (0.1, 0.3, 1, or 3) and trained with Adam for up to 300 epochs, where the best epoch has the lowest 5-fold CV loss (selected: width 128, penalty 0.3, 25 epochs); and a \emph{hidden + text} probe that uses both the hidden state and the question text.
+
+\textbf{Baseline predictors.} The \emph{text-only probe} reads only the question. Its features are TF-IDF of 1-2 grams of words, numbers, and LaTeX commands and symbols (3,646 terms) plus the log prompt length. It is an L2 logistic regression per budget with soft labels and $C$ chosen by 5-fold CV. The \emph{MATH-level} predictor returns the success rate of the problem's level on \splitname{probe\_train}. It is a reference only, because a real system does not know the level.
+
+% ---------------------------------------------------------------------
+\subsection{From predictions to accuracy and cost}
+\label{sec:calib}
+
+The allocator needs $\estacc$ and $\estcost$ for all 24 options, not only $\phat(q,B)$. For each option $(N,B)$ we fit two isotonic regressions on \splitname{val}, which map the prediction $\phat(q,B)$ to the measured accuracy and to the measured cost of that option. Isotonic regression fits a curve that only goes up (or only down), so it keeps the probe's ranking and fixes its scale. During development the maps are cross-fitted with 5 folds, stratified by level, so the estimates for a question come from maps that did not see it. For the final test, we fit the maps on all of \splitname{val}. This one step calibrates the probe, converts single-sample success into majority-vote accuracy, and predicts the cost, which is lower for questions that the model finishes early. The same maps, applied to a different predictor, give the text-only and level allocators.
+
+\textbf{Three-configuration selector.} As a simple version of DiffAdapt~\cite{liu2026diffadapt}, this baseline labels each question easy, normal, or hard from the probe and uses one fixed option for each label.

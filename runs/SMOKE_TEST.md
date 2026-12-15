@@ -75,7 +75,7 @@ Even exact MATH-level knowledge gives no gain. The probe ranks problems well (fi
 
 ## Reproduce
 ```bash
-wsl -d Ubuntu -u root -- bash /mnt/c/Users/seank/Downloads/cs271-ttc-project/scripts/wsl.sh bash scripts/smoke.sh
+wsl -d Ubuntu -u root -- bash <path-to-repo>/scripts/wsl.sh bash scripts/smoke.sh
 ```
 ```bash
 .venv-win/Scripts/python.exe scripts/analyze.py --gen runs/val/gen.jsonl --hidden runs/val/hidden.npz --level-hidden runs/probe_train/hidden.npz --level-split data/splits/probe_train.jsonl --outdir runs/val
